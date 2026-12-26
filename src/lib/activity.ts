@@ -21,6 +21,27 @@ export function weekStart(date: string): string {
   return toDate(ms - new Date(ms).getUTCDay() * DAY_MS)
 }
 
+/**
+ * Daily counts from several windows of one account, as the larger count per day. Two windows share a boundary day
+ * that each reports only part of, so summing them would double count it.
+ */
+export function largestCounts(parts: readonly Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const part of parts) {
+    for (const [date, count] of Object.entries(part)) out[date] = Math.max(out[date] ?? 0, count)
+  }
+  return out
+}
+
+/** Daily counts from several accounts, added day by day (their contributions are distinct events). */
+export function sumCounts(parts: readonly Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const part of parts) {
+    for (const [date, count] of Object.entries(part)) out[date] = (out[date] ?? 0) + count
+  }
+  return out
+}
+
 export function buildWeeks(input: {
   dailyCounts: Record<string, number>
   prDates: string[]

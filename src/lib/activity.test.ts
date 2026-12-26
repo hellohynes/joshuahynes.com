@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWeeks, summarize, weekStart } from './activity.ts'
+import { buildWeeks, largestCounts, summarize, sumCounts, weekStart } from './activity.ts'
 
 const base = {
   dailyCounts: {} as Record<string, number>,
@@ -15,6 +15,35 @@ describe('weekStart', () => {
     expect(weekStart('2026-10-21')).toBe('2026-10-18')
     expect(weekStart('2026-10-18')).toBe('2026-10-18')
     expect(weekStart('2026-01-01')).toBe('2025-12-28')
+  })
+})
+
+describe('largestCounts', () => {
+  it('keeps the larger count for a day two windows both report, and every day only one reports', () => {
+    expect(largestCounts([{ '2026-10-01': 2, '2026-10-02': 5 }, { '2026-10-02': 3, '2026-10-03': 1 }])).toEqual({
+      '2026-10-01': 2,
+      '2026-10-02': 5,
+      '2026-10-03': 1,
+    })
+  })
+
+  it('returns an empty object for no windows', () => {
+    expect(largestCounts([])).toEqual({})
+  })
+})
+
+describe('sumCounts', () => {
+  it('adds the accounts day by day', () => {
+    expect(sumCounts([{ '2026-10-01': 2, '2026-10-02': 5 }, { '2026-10-02': 3, '2026-10-03': 1 }])).toEqual({
+      '2026-10-01': 2,
+      '2026-10-02': 8,
+      '2026-10-03': 1,
+    })
+  })
+
+  it('equals the single account when there is only one', () => {
+    const only = { '2026-10-01': 4 }
+    expect(sumCounts([only])).toEqual(only)
   })
 })
 

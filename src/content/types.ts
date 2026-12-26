@@ -41,6 +41,8 @@ export type Site = {
   name: string
   role: string
   headline: { first: string; verbs: string[]; rest: string }
+  /** Whether the home page shows the rotating headline. When false the page keeps a visually hidden heading with its sentence. */
+  showHeadline: boolean
   intro: IntroPart[]
   history: Role[]
   /** Whether the Work link appears in the navigation. The /work page itself still exists either way. */

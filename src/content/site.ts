@@ -17,6 +17,8 @@ export const site: Site = {
     ],
     rest: 'with AI.',
   },
+  // Set to false to see the home page's ridgeline without the headline; the page keeps a hidden heading for screen readers.
+  showHeadline: true,
   intro: [
     'I’m ',
     { strong: 'Joshua Hynes' },
@@ -43,12 +45,12 @@ export const site: Site = {
   stats: {
     lead: 'Since 2025:',
     items: [
-      '3,800+ contributions',
-      '750+ pull requests',
+      '4,000+ contributions',
+      '800+ pull requests',
       '1,200+ commits',
       '18M+ additions',
       '7M+ deletions',
-      '3,000+ AI artifacts created',
+      '3,800+ AI artifacts created',
       '85+ skills created',
     ],
   },

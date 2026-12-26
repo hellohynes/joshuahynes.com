@@ -20,6 +20,7 @@ const validSite = (over: Partial<Site> = {}): Site => ({
   name: 'Joshua Hynes',
   role: 'Design Director',
   headline: { first: 'Design leader.', verbs: ['Building', 'Spelunking'], rest: 'with AI.' },
+  showHeadline: true,
   intro: ['I am ', { strong: 'Joshua' }, '.'],
   history: [{ company: 'Dialpad', title: 'Director', dates: '2018–Present', logo: 'dialpad' }],
   showWork: false,
