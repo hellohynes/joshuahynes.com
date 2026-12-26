@@ -16,9 +16,35 @@ const DAY_MS = 86_400_000
 const toMs = (date: string): number => Date.parse(`${date}T00:00:00Z`)
 const toDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
 
+/** The date it is at `ms` in this machine's time zone, or in `timeZone`. (Swedish dates are written YYYY-MM-DD.) */
+export function localDay(ms: number, timeZone?: string): string {
+  return new Date(ms).toLocaleDateString('sv-SE', { timeZone })
+}
+
 export function weekStart(date: string): string {
   const ms = toMs(date)
   return toDate(ms - new Date(ms).getUTCDay() * DAY_MS)
+}
+
+/**
+ * Daily counts from several windows of one account, as the larger count per day. Two windows share a boundary day
+ * that each reports only part of, so summing them would double count it.
+ */
+export function largestCounts(parts: readonly Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const part of parts) {
+    for (const [date, count] of Object.entries(part)) out[date] = Math.max(out[date] ?? 0, count)
+  }
+  return out
+}
+
+/** Daily counts from several accounts, added day by day (their contributions are distinct events). */
+export function sumCounts(parts: readonly Record<string, number>[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const part of parts) {
+    for (const [date, count] of Object.entries(part)) out[date] = (out[date] ?? 0) + count
+  }
+  return out
 }
 
 export function buildWeeks(input: {

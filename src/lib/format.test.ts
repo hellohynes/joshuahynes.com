@@ -25,7 +25,7 @@ describe('count', () => {
 describe('statsLine', () => {
   it('reads the lead, then the items separated by slashes', () => {
     expect(statsLine(site.stats)).toBe(
-      'Since 2025: 3,800+ contributions / 750+ pull requests / 1,200+ commits / 18M+ additions / 7M+ deletions / 3,000+ AI artifacts created / 85+ skills created',
+      'Since 2025: 4,000+ contributions / 800+ pull requests / 1,200+ commits / 18M+ additions / 7M+ deletions / 3,800+ AI artifacts created / 85+ skills created',
     )
   })
 

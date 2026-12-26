@@ -268,7 +268,7 @@
   mix-blend-mode: multiply;
 }
 
-.activity-tip {
+.now-hint {
   position: absolute;
   top: 0;
   left: 0;
@@ -283,6 +283,515 @@
   color: var(--ink);
   font-size: 0.75rem;
   line-height: 1.45;
+}
+
+/* The keyboard way in: a real button, out of sight until it takes focus (a skip link in spirit), last on the page. The
+   arrow keys then move between weeks and songs; see ActivityDrawing. */
+.explore-control {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.explore-control:focus {
+  position: fixed;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 15;
+  width: auto;
+  height: auto;
+  padding: 0.5rem 0.75rem;
+  overflow: visible;
+  border: 1px solid var(--ink);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  clip: auto;
+  transform: translateX(-50%);
+}
+
+/* The one surface over the drawing: the hover card over a note and the pinned popover are the same element. It scales up
+   from 0.96 and fades in (250 ms) and out (150 ms) like the modal open/close on transitions.dev, tweens its size and
+   position (300 ms) when a click morphs it, like card resize, and its old content blurs out while the new blurs in, so
+   one shape changes into the next without a cut. Everything eases on --layer-ease. Fixed to the viewport, above the
+   drawing, and a portal on the body so the drawing's pointer handling never sees it. */
+.layer-surface,
+.playlist-panel {
+  --layer-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The card design: white (black on the dark page) with a gray border, a 12 px corner and a soft two-part shadow. */
+  --card-bg: #ffffff;
+  --card-border: #d1d1d6;
+  --card-text: #000000;
+  --card-gray: #636366;
+  --card-sub: rgba(60, 60, 67, 0.75);
+  --card-rail: #cccccc;
+  --card-hover: #e5e5ea;
+  --card-icon-filter: none;
+  --card-border-faint: color-mix(in srgb, var(--card-border) 28%, transparent);
+}
+.layer-surface {
+  position: fixed;
+  z-index: 20;
+  box-sizing: content-box;
+  overflow: hidden;
+  /* The border is a conic gradient behind a transparent 1 px border, so it can draw itself round the card (--draw). */
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background:
+    linear-gradient(var(--card-bg), var(--card-bg)) padding-box,
+    conic-gradient(from 0deg, var(--card-border) var(--draw), var(--card-border-faint) 0) border-box;
+  box-shadow:
+    0 16px 32px -8px rgba(12, 12, 13, 0.1),
+    0 4px 8px -4px rgba(12, 12, 13, 0.05);
+  color: var(--card-text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  outline: none;
+  transform-origin: center;
+  transition:
+    transform 250ms var(--layer-ease),
+    opacity 250ms var(--layer-ease);
+  animation:
+    layer-surface-in 250ms var(--layer-ease) backwards,
+    layer-border-draw 560ms var(--layer-ease) backwards;
+}
+@property --draw {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+@keyframes layer-border-draw {
+  from {
+    --draw: 0deg;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .layer-surface,
+  :root:not([data-theme='light']) .playlist-panel {
+    --card-bg: #000000;
+    --card-border: var(--rule);
+    --card-text: var(--ink);
+    --card-gray: var(--muted);
+    --card-sub: var(--muted);
+    --card-rail: var(--rule);
+    --card-hover: #232220;
+    --card-icon-filter: invert(1) brightness(1.5);
+  }
+}
+:root[data-theme='dark'] .layer-surface,
+:root[data-theme='dark'] .playlist-panel {
+  --card-bg: #000000;
+  --card-border: var(--rule);
+  --card-text: var(--ink);
+  --card-gray: var(--muted);
+  --card-sub: var(--muted);
+  --card-rail: var(--rule);
+  --card-hover: #232220;
+  --card-icon-filter: invert(1) brightness(1.5);
+}
+.layer-surface[data-kind='card'] {
+  --layer-from: 0.98;
+  pointer-events: none;
+  animation-duration: 140ms, 360ms;
+}
+/* The hovercard on a line sits over the day under the cursor and glides from day to day. It fades in with no scale or
+   rise, its border draws itself round it, and its content fades in a beat later. It takes no pointer events, so the line
+   under it keeps the hover. The glide is only on once it has been placed (data-ready), so it never slides in from a corner. */
+.layer-surface[data-kind='day'] {
+  --layer-from: 1;
+  pointer-events: none;
+  animation-duration: 240ms, 560ms;
+}
+.layer-surface[data-kind='day'][data-ready] {
+  transition:
+    transform 250ms var(--layer-ease),
+    opacity 250ms var(--layer-ease),
+    left 280ms var(--layer-ease),
+    top 280ms var(--layer-ease);
+}
+.layer-surface[data-kind='pinned'] {
+  --layer-from: 0.96;
+}
+@keyframes layer-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--layer-rise, 0px)) scale(var(--layer-from, 0.96));
+  }
+}
+.layer-surface[data-morph] {
+  transition:
+    transform 250ms var(--layer-ease),
+    opacity 250ms var(--layer-ease),
+    left 300ms var(--layer-ease),
+    top 300ms var(--layer-ease),
+    width 300ms var(--layer-ease),
+    height 300ms var(--layer-ease);
+}
+.layer-surface[data-closing] {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition-duration: 150ms;
+}
+
+/* Each view is a layer stacked at the surface's corner; the surface is sized to the newest. While morphing, the one
+   leaving blurs and fades out as the new one blurs and fades in. */
+.layer-body {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 1rem));
+}
+.layer-surface[data-morph] .layer-body {
+  animation: layer-body-in 220ms var(--layer-ease) both;
+}
+.layer-surface[data-morph] .layer-body[data-leaving] {
+  animation: layer-body-out 150ms var(--layer-ease) both;
+  pointer-events: none;
+}
+/* Moving along the notes swaps one card for the next without morphing: the old one is gone at once. */
+.layer-surface:not([data-morph]):not([data-closing]) .layer-body[data-leaving] {
+  visibility: hidden;
+}
+/* A view that appears with the surface fades in a beat after its border starts to draw; moving between lines does not. */
+.layer-surface:not([data-morph]):not([data-snap]) .layer-body:not([data-leaving]) {
+  animation: layer-fade-in 280ms var(--layer-ease) 140ms backwards;
+}
+@keyframes layer-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes layer-body-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@keyframes layer-body-out {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-surface,
+  .layer-surface .layer-body {
+    animation: none !important;
+    transition: none !important;
+  }
+  .layer-surface[data-closing] {
+    display: none;
+  }
+  .layer-body[data-leaving] {
+    visibility: hidden;
+  }
+}
+
+/* Card content, from the Figma design: 12 px type, a header, a rail beside the icons, icon rows, song rows. */
+.layer-content {
+  position: relative;
+  width: 320px;
+  max-width: min(320px, calc(100vw - 1rem));
+}
+.layer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 12px 16px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.layer-header strong {
+  font-weight: 700;
+}
+.layer-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.layer-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -2px -3px -2px -2px; /* takes up 20 px in the header, the size the design gives it */
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.layer-close:hover,
+.layer-back:hover svg {
+  opacity: 0.6;
+}
+.layer-rail {
+  position: absolute;
+  top: 36px;
+  bottom: 13px;
+  left: 22px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--card-rail);
+}
+.layer-sections {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 12px 16px;
+}
+.layer-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: normal;
+}
+/* The icons are the Figma exports: 22 px, with a white square behind the glyph that hides the rail, so on the dark page they are inverted. */
+.layer-icon {
+  display: block;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  filter: var(--card-icon-filter);
+}
+.layer-figure {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 0 2px 24px;
+  line-height: 18px;
+}
+.layer-list {
+  margin: 0;
+  padding: 0 0 0 24px;
+  list-style: none;
+}
+.layer-list[data-pinned] {
+  max-height: min(40vh, 280px);
+  overflow-y: auto;
+  overscroll-behavior: contain; /* reaching the end of the list must not scroll the page, which would close the popover */
+}
+.layer-more {
+  padding: 4px 8px 0 4px;
+  color: var(--card-gray);
+}
+.layer-song-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.layer-song-row {
+  cursor: pointer;
+}
+button.layer-song-row:hover,
+button.layer-song-row:focus-visible {
+  background: var(--card-hover);
+}
+.layer-row-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  line-height: normal;
+}
+.layer-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-row-text > :nth-child(2) {
+  color: var(--card-gray);
+}
+.layer-row-arrow {
+  display: none;
+  flex: none;
+  color: var(--card-gray);
+}
+button.layer-song-row:hover .layer-row-arrow,
+button.layer-song-row:focus-visible .layer-row-arrow {
+  display: block;
+}
+
+/* Covers: 28 px in a row, 64 px on a note's card, 96 px with a shadow on the track card. */
+.layer-art {
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--card-hover);
+}
+.layer-art[data-size='card'] {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+}
+.layer-art[data-size='track'] {
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+}
+.layer-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.layer-nocover {
+  font-size: 0.875rem;
+  color: var(--card-gray);
+}
+.layer-art[data-size='card'] .layer-nocover {
+  font-size: 1.75rem;
+}
+.layer-art[data-size='track'] .layer-nocover {
+  font-size: 2.25rem;
+}
+
+/* A note's hover card: a cover and four lines. */
+.layer-note {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  width: auto;
+  max-width: min(21rem, calc(100vw - 1rem));
+  padding: 10px;
+}
+.layer-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.layer-text > :nth-child(n + 2) {
+  color: var(--card-sub);
+}
+
+/* The track card: a 96 px cover beside the title, artist and album, then when it was added, heard and in which playlist. */
+.layer-track-main {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px 16px;
+}
+.layer-track-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.layer-track-top,
+.layer-track-bottom {
+  display: flex;
+  flex-direction: column;
+}
+.layer-track-top > strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.14px;
+}
+.layer-track-top > :nth-child(2) {
+  color: var(--card-sub);
+}
+.layer-track-top > :nth-child(3) {
+  color: var(--card-gray);
+}
+.layer-track-bottom {
+  gap: 4px;
+  line-height: 1.2;
+}
+.layer-track-bottom > :not(.layer-track-year) {
+  color: var(--card-sub);
+}
+.layer-more-by {
+  padding: 0 12px 16px;
+}
+/* No rail on the track card, so no indent: the heading text and the row covers line up with the cover above (16 px in). */
+.layer-more-by .layer-section-title {
+  padding-left: 4px;
+}
+.layer-more-by .layer-list {
+  margin-top: 4px;
+  padding-left: 0;
+}
+
+/* The "now" pulse: a ring that swells and fades around the dot on the newest line's end. The script sets --x, --y
+   and --pulse-color (the drawing's own accent) and adds data-live once the drawing has settled. It animates only
+   under no-preference motion (read live from the media query) and not while paused; otherwise the dot alone shows. */
+.now-pulse {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: none;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transform: translate(var(--x, 0px), var(--y, 0px));
+}
+.now-pulse[data-live] {
+  display: block;
+}
+.now-pulse::after {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--pulse-color, currentColor);
+  border-radius: 50%;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .now-pulse[data-live]:not([data-paused])::after {
+    animation: now-pulse 3s ease-out infinite;
+  }
+}
+@keyframes now-pulse {
+  from {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.6);
+  }
 }
 
 /* Work page: the piece's colour fills the page; `--piece-bg` and `--piece-fg` are set on the root by WorkPage.
@@ -480,5 +989,93 @@
   }
   .work-cell-caption {
     color: var(--cell-fg);
+  }
+}
+
+/* The home page when the playlist panel is open: the stage slides left by the panel's width, so the panel pushes the page
+   over rather than covering it; the panel slides in from the right. Both ease on --layer-ease. On a narrow screen the
+   panel is the whole width. */
+.home-stage {
+  --panel-w: min(360px, 100vw);
+  /* A long headline word is wider than the line until it is scaled to fit. Unclipped, that overflow makes a phone browser
+     move the page's scroll, which would close an open popover. */
+  overflow-x: clip;
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.home-stage[data-pushed] {
+  transform: translateX(calc(-1 * var(--panel-w)));
+}
+.playlist-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 15;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 100vw);
+  height: 100dvh;
+  border-left: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--card-text);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  outline: none;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 460ms var(--layer-ease),
+    visibility 0s linear 460ms;
+}
+.playlist-panel[data-open] {
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.playlist-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 16px 16px 12px;
+}
+.playlist-header h2 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.playlist-header p {
+  margin: 0;
+  color: var(--card-gray);
+}
+.playlist-list {
+  flex: 1;
+  margin: 0;
+  padding: 0 12px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* as in .layer-list: the page must not scroll from here and close an open card */
+  list-style: none;
+}
+.playlist-panel .layer-song-row {
+  padding: 5px 8px 5px 4px;
+}
+/* The year in "Playlist: 2026" opens the panel, underlined as the design shows. */
+.layer-year {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.layer-year:hover {
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-stage,
+  .playlist-panel {
+    transition: none;
   }
 }

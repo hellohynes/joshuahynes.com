@@ -29,3 +29,8 @@ export function parseRoute(pathname: string, base: string): Route {
 export function hrefFor(path: string, base: string): string {
   return `${withoutTrailingSlash(base)}${path}`
 }
+
+/** Whether a link to an app path lands at the bottom of the page: only home does, where the newest weeks are. */
+export function landsAtBottom(path: string): boolean {
+  return parseRoute(path.split('#')[0], '/').name === 'home'
+}

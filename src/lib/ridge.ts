@@ -87,10 +87,10 @@ export function weekEnd(days: readonly (number | null)[]): number {
   return last < 0 ? 0 : (last + 0.5) / days.length
 }
 
-/** Hover tuning, in CSS px. */
-export const HOVER_STICK = 10
-export const HOVER_SWITCH_MARGIN = 6
-export const HOVER_CLEAR_DISTANCE = 14
+/** Hover tuning, in CSS px. Wide on purpose: the lines are only a few px apart, so a hit area that follows the line is easier to hold. */
+export const HOVER_STICK = 16
+export const HOVER_SWITCH_MARGIN = 10
+export const HOVER_CLEAR_DISTANCE = 22
 
 /**
  * Pick the week whose curve is nearest the pointer, given each week's curve height `curveYs[i]` at the pointer's x
