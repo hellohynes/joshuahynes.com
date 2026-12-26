@@ -16,6 +16,11 @@ const DAY_MS = 86_400_000
 const toMs = (date: string): number => Date.parse(`${date}T00:00:00Z`)
 const toDate = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
 
+/** The date it is at `ms` in this machine's time zone, or in `timeZone`. (Swedish dates are written YYYY-MM-DD.) */
+export function localDay(ms: number, timeZone?: string): string {
+  return new Date(ms).toLocaleDateString('sv-SE', { timeZone })
+}
+
 export function weekStart(date: string): string {
   const ms = toMs(date)
   return toDate(ms - new Date(ms).getUTCDay() * DAY_MS)

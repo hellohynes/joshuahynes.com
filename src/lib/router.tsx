@@ -1,7 +1,7 @@
 /* oxlint-disable react/only-export-components -- the router API (useRoute, navigate, Link) lives in one module by design */
 import { useSyncExternalStore } from 'react'
 import type { AnchorHTMLAttributes, MouseEvent } from 'react'
-import { hrefFor, parseRoute } from './route.ts'
+import { hrefFor, landsAtBottom, parseRoute } from './route.ts'
 import type { Route } from './route.ts'
 
 const BASE = import.meta.env.BASE_URL
@@ -40,7 +40,7 @@ export function navigate(path: string): void {
   requestAnimationFrame(() => {
     const target = id ? document.getElementById(id) : null
     if (target) target.scrollIntoView()
-    else window.scrollTo(0, 0)
+    else window.scrollTo(0, landsAtBottom(path) ? document.documentElement.scrollHeight : 0)
   })
 }
 

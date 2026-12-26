@@ -20,17 +20,22 @@ export function Home() {
   // slides out. `pick` asks the drawing to take you to a song, `n` making the same song twice a new request.
   const [playlistYear, setPlaylistYear] = useState<string | null>(null)
   const [shownYear, setShownYear] = useState('')
-  const [pick, setPick] = useState<{ week: number; id: string; n: number } | null>(null)
+  const [pick, setPick] = useState<{ week: number; id: string; n: number; closesPanel: boolean } | null>(null)
   const openPlaylist = useCallback((year: string) => {
     setShownYear(year)
     setPlaylistYear(year)
   }, [])
   const closePlaylist = useCallback(() => setPlaylistYear(null), [])
+  // On a phone the panel covers the page, so it closes to show the song's card.
+  const pickSong = useCallback((week: number, id: string) => {
+    const closesPanel = matchMedia('(max-width: 40rem)').matches
+    if (closesPanel) setPlaylistYear(null)
+    setPick((old) => ({ week, id, n: (old?.n ?? 0) + 1, closesPanel }))
+  }, [])
   // The page opens at the bottom (the newest weeks) and stays there through a resize: the scroll range follows the window's
   // height, so a window that grows would otherwise be left scrolled up. The browser's own scroll restoration is turned off
   // for this page, since it would put a reload wherever it was left.
   useLayoutEffect(() => {
-    const before = history.scrollRestoration
     history.scrollRestoration = 'manual'
     const toBottom = () => window.scrollTo(0, document.documentElement.scrollHeight)
     const nearBottom = () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 4
@@ -47,7 +52,8 @@ export function Home() {
     return () => {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onResize)
-      history.scrollRestoration = before
+      // Not the value found on mount: a reload keeps 'manual', which would then stick to the other pages.
+      history.scrollRestoration = 'auto'
     }
   }, [])
 
@@ -58,7 +64,7 @@ export function Home() {
         year={playlistYear}
         shownYear={shownYear}
         onClose={closePlaylist}
-        onPickSong={(week, id) => setPick((old) => ({ week, id, n: (old?.n ?? 0) + 1 }))}
+        onPickSong={pickSong}
       />
       <div className="home-stage sticky top-0 h-dvh" data-pushed={playlistYear !== null ? '' : undefined}>
         <PageFrame>

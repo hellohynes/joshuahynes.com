@@ -1,7 +1,7 @@
 // Builds src/data/listening.json from the per-day listening logs. Run it with `pnpm listening [notes-root]`; the root
 // defaults to ~/notes/sessions and holds <date>/music.log files (tab-separated: timestamp, title, artist, album, seconds).
-// The output is aggregate: the first and last date logged, and for each song already on the site its first date, last date
-// and plays. No title, artist, album or hour of day is written. Only counts are printed.
+// The output is the date the log begins and, for each song already on the site, its number of plays. No title, artist,
+// album, hour of day or date of a play is written. Only counts are printed.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -34,20 +34,14 @@ if (rows.length === 0) {
   process.exit(1)
 }
 
-const { days, songs: heard } = aggregate(rows, songs)
+const { days, songs: plays } = aggregate(rows, songs)
 const dates = Object.keys(days).sort()
-const ids = Object.keys(heard).sort()
-const out = {
-  since: dates[0],
-  until: dates[dates.length - 1],
-  songs: Object.fromEntries(ids.map((id) => [id, heard[id]])),
-}
+const ids = Object.keys(plays).sort()
 const body = [
   '{',
-  `  "since": ${JSON.stringify(out.since)},`,
-  `  "until": ${JSON.stringify(out.until)},`,
+  `  "since": ${JSON.stringify(dates[0])},`,
   '  "songs": {',
-  ids.map((id) => `    ${JSON.stringify(id)}: ${JSON.stringify(heard[id])}`).join(',\n'),
+  ids.map((id) => `    ${JSON.stringify(id)}: ${plays[id]}`).join(',\n'),
   '  }',
   '}',
 ].join('\n')

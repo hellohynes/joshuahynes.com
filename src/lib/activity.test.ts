@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWeeks, largestCounts, summarize, sumCounts, weekStart } from './activity.ts'
+import { buildWeeks, largestCounts, localDay, summarize, sumCounts, weekStart } from './activity.ts'
 
 const base = {
   dailyCounts: {} as Record<string, number>,
@@ -105,5 +105,14 @@ describe('summarize', () => {
     const weeks = buildWeeks({ ...base, documentsSince: '2027-01-01' })
     expect(summarize(weeks).documentsSince).toBeNull()
     expect(summarize(weeks).documents).toBe(0)
+  })
+})
+
+describe('localDay', () => {
+  const lateEvening = Date.parse('2026-12-26T03:30:00Z')
+
+  it('is the local date in the evening, when UTC is already on the next day', () => {
+    expect(localDay(lateEvening, 'America/New_York')).toBe('2026-12-25')
+    expect(localDay(lateEvening, 'UTC')).toBe('2026-12-26')
   })
 })

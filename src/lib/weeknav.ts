@@ -19,3 +19,18 @@ export function stepSong(focus: Focus, direction: 'left' | 'right', songs: numbe
   if (focus.song === null) return { week: focus.week, song: direction === 'right' ? 0 : songs - 1 }
   return { week: focus.week, song: (focus.song + (direction === 'right' ? 1 : songs - 1)) % songs }
 }
+
+const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const
+export type Arrow = (typeof ARROWS)[number]
+export const isArrow = (key: string): key is Arrow => (ARROWS as readonly string[]).includes(key)
+
+/**
+ * Where an arrow key goes: on from the focused week, or from `resume` (the place kept while a popover was open) when
+ * nothing is focused. With neither, any arrow lands on the newest week.
+ */
+export function stepFocus(args: { focus: Focus | null; resume: Focus | null; key: Arrow; rows: number; songsIn: (week: number) => number }): Focus {
+  const { key, rows, songsIn } = args
+  const from = args.focus ?? args.resume
+  if (!from || key === 'ArrowUp' || key === 'ArrowDown') return stepWeek(from, key === 'ArrowUp' ? 'up' : 'down', rows)
+  return stepSong(from, key === 'ArrowLeft' ? 'left' : 'right', songsIn(from.week))
+}

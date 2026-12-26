@@ -50,6 +50,14 @@ export function shouldOpen(args: { onInteractive: boolean; selectionCollapsed: b
   return !args.onInteractive && args.selectionCollapsed && args.detail <= 1 && args.drawnIn
 }
 
+/**
+ * Whether the page has moved from where it was last known to rest (both in px from the bottom). The drawing's own scrolls
+ * record where they end, so only someone scrolling moves it away. Under a pixel is rounding.
+ */
+export function scrolledAway(restsAt: number, at: number): boolean {
+  return Math.abs(at - restsAt) >= 1
+}
+
 /** Whether Escape steps back: only when something is open, and not for an IME composition or a key already handled. */
 export function shouldHandleEsc(args: { key: string; isComposing: boolean; defaultPrevented: boolean; level: number }): boolean {
   return args.key === 'Escape' && !args.isComposing && !args.defaultPrevented && args.level > 0

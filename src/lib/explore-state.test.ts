@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { exploreReducer, REST, shouldHandleEsc, shouldOpen } from './explore.ts'
+import { exploreReducer, REST, scrolledAway, shouldHandleEsc, shouldOpen } from './explore.ts'
 
 describe('exploreReducer', () => {
   it('opens a week, and a song within a week', () => {
@@ -64,5 +64,17 @@ describe('shouldHandleEsc', () => {
     expect(shouldHandleEsc({ ...ok, isComposing: true })).toBe(false)
     expect(shouldHandleEsc({ ...ok, defaultPrevented: true })).toBe(false)
     expect(shouldHandleEsc({ ...ok, level: 0 })).toBe(false)
+  })
+})
+
+describe('scrolledAway', () => {
+  it('ignores the scroll event of a scroll the drawing made, which ends where it was recorded', () => {
+    expect(scrolledAway(420, 420)).toBe(false)
+    expect(scrolledAway(420, 420.4)).toBe(false)
+  })
+
+  it('sees someone scrolling either way', () => {
+    expect(scrolledAway(420, 421)).toBe(true)
+    expect(scrolledAway(420, 300)).toBe(true)
   })
 })

@@ -7,13 +7,14 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { buildWeeks, largestCounts, summarize, sumCounts, weekStart } from '../src/lib/activity.ts'
+import { buildWeeks, largestCounts, localDay, summarize, sumCounts, weekStart } from '../src/lib/activity.ts'
 
 const WEEKS = 80
 const DOCUMENTS_SINCE = '2026-02-10'
 const DAY_MS = 86_400_000
 const RETRIES = 3
 
+// The UTC date, for date arithmetic and GitHub's search ranges. Anything that happened is dated by `localDay`.
 const day = (ms) => new Date(ms).toISOString().slice(0, 10)
 
 // Failures carry only a short tag (an HTTP status or an error code). gh's stderr can name the login, an org or
@@ -63,7 +64,7 @@ function collect(token, now, windowStart) {
   const { login } = graphql('query { viewer { login } }', token).viewer
 
   // contributionsCollection allows at most a one-year span, so the window is two queries. Contribution days
-  // follow the GitHub profile's timezone; pull request and document days below are UTC.
+  // follow the GitHub profile's timezone; pull request and document days below follow this machine's.
   const YEAR_MS = 364 * DAY_MS
   const windows = []
   for (const to of [now, now - YEAR_MS]) {
@@ -94,7 +95,7 @@ function collect(token, now, windowStart) {
         `query { search(${args}) { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { createdAt } } } }`,
         token,
       )
-      for (const node of search.nodes) if (node?.createdAt) prDates.push(node.createdAt.slice(0, 10))
+      for (const node of search.nodes) if (node?.createdAt) prDates.push(localDay(Date.parse(node.createdAt)))
       if (!search.pageInfo.hasNextPage) break
       after = search.pageInfo.endCursor
     }
@@ -105,7 +106,7 @@ function collect(token, now, windowStart) {
 
 function main() {
   const now = Date.now()
-  const today = day(now)
+  const today = localDay(now)
   const windowStart = weekStart(day(Date.parse(`${weekStart(today)}T00:00:00Z`) - (WEEKS - 1) * 7 * DAY_MS))
 
   // Every account's token is read before any request, so a missing one fails the run before anything is fetched.
@@ -132,7 +133,7 @@ function main() {
         if (!entry.name.startsWith('.')) walk(join(dir, entry.name), false)
       } else if (entry.isFile() && entry.name.endsWith('.md')) {
         try {
-          documentDates.push(day(statSync(join(dir, entry.name)).birthtimeMs))
+          documentDates.push(localDay(statSync(join(dir, entry.name)).birthtimeMs))
         } catch {
           // deleted or unreadable mid-walk: skip it
         }

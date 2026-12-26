@@ -43,12 +43,11 @@ describe('aggregate', () => {
 
   it('matches a song on its title and primary artist, whatever the case, brackets or guests', () => {
     const { songs: heard } = aggregate(rows, songs)
-    expect(heard.a.plays).toBe(3)
+    expect(heard.a).toBe(3)
   })
 
-  it('takes the earliest and latest date whatever order the log was read in', () => {
-    const { songs: heard } = aggregate(rows, songs)
-    expect(heard.a).toEqual({ first: '2026-04-28', last: '2026-06-10', plays: 3 })
+  it('gives a song its play count and no dates', () => {
+    expect(aggregate(rows, songs).songs).toEqual({ a: 3 })
   })
 
   it('leaves out a song never played, and does not match the same title by another artist', () => {
@@ -64,12 +63,12 @@ describe('aggregate', () => {
 
 describe('playsLine', () => {
   it('gives the total plays, singular for one', () => {
-    expect(playsLine({ first: '2026-04-22', last: '2026-11-03', plays: 96 }, '2026-04-20')).toBe('96 plays')
-    expect(playsLine({ first: '2026-05-02', last: '2026-05-02', plays: 1 }, '2026-04-20')).toBe('1 play')
+    expect(playsLine(96, '2026-04-20')).toBe('96 plays')
+    expect(playsLine(1, '2026-04-20')).toBe('1 play')
   })
 
   it('puts thousands apart', () => {
-    expect(playsLine({ first: '2026-04-22', last: '2026-11-03', plays: 1234 }, '2026-04-20')).toBe('1,234 plays')
+    expect(playsLine(1234, '2026-04-20')).toBe('1,234 plays')
   })
 
   it('says nothing was logged since the log began for a song with no plays, rather than claiming it was never played', () => {

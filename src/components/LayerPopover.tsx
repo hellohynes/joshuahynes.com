@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ACTIVITY_WEEKS } from '../data/activity.ts'
 import { MARKERS, partnersFor } from '../data/layers/markers.ts'
-import { heardFor, LISTENING_SINCE } from '../data/listening.ts'
+import { LISTENING_SINCE, playsFor } from '../data/listening.ts'
 import { primaryArtist } from '../lib/artist.ts'
 import { assetUrl } from '../lib/assets.ts'
 import { type ExploreState, shouldHandleEsc } from '../lib/explore.ts'
@@ -193,7 +193,7 @@ function Body({ view, day, onBack, onClose, onPickSong, onOpenPlaylist }: BodyPr
           {item.by && <span>{item.by}</span>}
           {item.album && <span>{item.album}</span>}
           <span>{item.detail ? `${item.detail} on ${withYear(item.date)}` : withYear(item.date)}</span>
-          <span>{playsLine(heardFor(item.id), LISTENING_SINCE)}</span>
+          <span>{playsLine(playsFor(item.id), LISTENING_SINCE)}</span>
         </div>
       </div>
     ) : null
@@ -217,7 +217,6 @@ function Body({ view, day, onBack, onClose, onPickSong, onOpenPlaylist }: BodyPr
   const item = itemOf(view.week, view.id)
   if (!item) return null
   const partners = partnersFor(item.id)
-  const heard = heardFor(item.id)
   return (
     <div className="layer-content layer-track">
       <Header title="Track" onBack={onBack} onClose={onClose} />
@@ -230,7 +229,7 @@ function Body({ view, day, onBack, onClose, onPickSong, onOpenPlaylist }: BodyPr
             {item.album && <span>{item.album}</span>}
           </div>
           <div className="layer-track-bottom">
-            <span>{playsLine(heard, LISTENING_SINCE)}</span>
+            <span>{playsLine(playsFor(item.id), LISTENING_SINCE)}</span>
             <span className="layer-track-year">
               Playlist:{' '}
               <button type="button" className="layer-year" onClick={() => onOpenPlaylist(item.date.slice(0, 4))}>
@@ -350,10 +349,12 @@ export function LayerPopover({ state, hover, anchor, onBack, onClose, onPickSong
     return () => before?.focus?.({ preventScroll: true })
   }, [pinned])
 
-  // Focus moves in whenever what is pinned changes (a clicked row would otherwise unmount under the focus).
+  // Focus moves in whenever what is pinned changes (a clicked row would otherwise unmount under the focus). The surface is
+  // hidden until it is first measured, and a hidden element cannot take focus, so the first one waits for that.
+  const measured = size !== null
   useEffect(() => {
-    if (pinned) ref.current?.focus({ preventScroll: true })
-  }, [pinned, state.week, state.song])
+    if (pinned && measured) ref.current?.focus({ preventScroll: true })
+  }, [pinned, measured, state.week, state.song])
 
   // Escape steps back; a press outside closes.
   useEffect(() => {

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { ACTIVITY_WEEKS } from '../data/activity.ts'
 import { MARKERS, partnersFor } from '../data/layers/markers.ts'
 import { depthAlpha } from '../lib/depth.ts'
-import { type ExploreAction, exploreReducer, REST, shouldOpen, visibleMarkers } from '../lib/explore.ts'
+import { type ExploreAction, exploreReducer, REST, scrolledAway, shouldOpen, visibleMarkers } from '../lib/explore.ts'
 import { withYear } from '../lib/format.ts'
 import { drawProgress } from '../lib/drawin.ts'
 import { followHot, HEAT_DARK, HEAT_LIGHT, heatRadius, trailStops, withAlpha } from '../lib/heat.ts'
@@ -26,7 +26,7 @@ import {
 import { clampTip, hoverProgress } from '../lib/readout.ts'
 import { busyScale, dayAt, weekEnd, weekProfile } from '../lib/ridge.ts'
 import { arcControl, endReveal, quadPoint, THREAD_CLICKABLE_AT, threadProgress } from '../lib/threads.ts'
-import { type Focus, stepSong, stepWeek } from '../lib/weeknav.ts'
+import { type Focus, isArrow, stepFocus } from '../lib/weeknav.ts'
 import { type HoverTarget, LayerPopover, type PopoverAnchor } from './LayerPopover'
 
 const ROWS = ACTIVITY_WEEKS.length
@@ -136,7 +136,7 @@ export function ActivityDrawing({
   paused?: boolean
   onOpenPlaylist: (year: string) => void
   /** A request to take the page to a song and open it (from the playlist panel). */
-  pick?: { week: number; id: string; n: number } | null
+  pick?: { week: number; id: string; n: number; closesPanel: boolean } | null
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pulseRef = useRef<HTMLDivElement>(null)
@@ -162,11 +162,17 @@ export function ActivityDrawing({
     hoverRef.current = setHoverTarget
     closeRef.current = () => dispatch({ type: 'close' })
   }, [])
+  useEffect(() => {
+    exploreRef.current = explore
+    redrawRef.current()
+  }, [explore])
   // Keyboard exploring: one hidden-until-focused control, arrow keys to move between weeks (Up and Down) and a week's songs
   // (Left and Right), Enter to open. The focused week and song are drawn like a hover; the live region says what they are.
   const [focus, setFocus] = useState<Focus | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const focusRef = useRef<Focus | null>(null)
+  // Opening a popover takes focus off the control, which clears `focus`; this keeps the place for when focus comes back.
+  const resumeRef = useRef<Focus | null>(null)
   const releasePointerRef = useRef<() => void>(() => {})
   const locateRef = useRef<(week: number, song?: string) => PopoverAnchor>(() => ({ x: 0, y: 0 }))
   useEffect(() => {
@@ -184,25 +190,24 @@ export function ActivityDrawing({
   }
   const onControlKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const key = event.key
-    if (event.nativeEvent.isComposing || !['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(key)) return
-    event.preventDefault() // the arrows must not scroll the page, and Enter or Space is ours
-    if (key === 'Enter' || key === ' ') {
-      if (!focus) return
-      const song = focus.song === null ? undefined : MARKERS[focus.week][focus.song]?.item.id
-      const at = locateRef.current(focus.week, song)
-      if (song) openRef.current({ type: 'openSong', week: focus.week, song }, at)
-      else openRef.current({ type: 'openWeek', week: focus.week }, at)
-      return
-    }
-    const next =
-      key === 'ArrowUp' || key === 'ArrowDown'
-        ? stepWeek(focus, key === 'ArrowUp' ? 'up' : 'down', ACTIVITY_WEEKS.length)
-        : focus
-          ? stepSong(focus, key === 'ArrowLeft' ? 'left' : 'right', MARKERS[focus.week].length)
-          : stepWeek(null, 'down', ACTIVITY_WEEKS.length)
+    if (event.nativeEvent.isComposing || !isArrow(key)) return
+    event.preventDefault() // the arrows must not scroll the page
+    const next = stepFocus({ focus, resume: resumeRef.current, key, rows: ROWS, songsIn: (week) => MARKERS[week].length })
+    resumeRef.current = null
     revealRef.current(next.week)
     setFocus(next)
     setAnnouncement(describe(next))
+  }
+  // Enter, Space, a tap and a screen reader's activation all arrive as a click. It opens the focused week or song, or
+  // the newest week when no arrow has been pressed.
+  const onControlClick = () => {
+    const from = focus ?? resumeRef.current ?? { week: ROWS - 1, song: null }
+    resumeRef.current = from
+    revealRef.current(from.week)
+    const song = from.song === null ? undefined : MARKERS[from.week][from.song]?.item.id
+    const at = locateRef.current(from.week, song)
+    if (song) openRef.current({ type: 'openSong', week: from.week, song }, at)
+    else openRef.current({ type: 'openWeek', week: from.week }, at)
   }
 
   useEffect(() => {
@@ -675,6 +680,14 @@ export function ActivityDrawing({
       pointer.type = event.pointerType
       schedule()
     }
+    // The press closes the popover before its click arrives, and its threads go with it, so a thread's end note is picked
+    // on the press.
+    let pressedEnd: Target | null = null
+    const onDown = (event: PointerEvent) => {
+      setPointer(event)
+      const target = pickAt(pointer.x, pointer.y, pointer.type, performance.now())
+      pressedEnd = target?.kind === 'threadEnd' ? target : null
+    }
     const clearPointer = () => {
       pointer.inside = false
       schedule()
@@ -695,7 +708,7 @@ export function ActivityDrawing({
     const onClick = (event: MouseEvent) => {
       const box = canvas.getBoundingClientRect()
       const now = performance.now()
-      const target = pickAt(event.clientX - box.left, event.clientY - box.top, pointer.type, now)
+      const target = pressedEnd ?? pickAt(event.clientX - box.left, event.clientY - box.top, pointer.type, now)
       const selection = window.getSelection()
       const opens = shouldOpen({
         onInteractive: (event.target as Element | null)?.closest('a, button, input, textarea, select, [role="dialog"]') != null,
@@ -704,7 +717,7 @@ export function ActivityDrawing({
         drawnIn: reducedMotion || (startedAt !== null && !drawingAny(now)),
       })
       if (!opens || !target) return
-      if (pointer.type === 'touch') {
+      if (pointer.type === 'touch' && target.kind !== 'threadEnd') {
         const tapped = target.kind === 'ridge' ? `week:${target.week}` : target.marker.id
         if (tapped !== lastTap) {
           lastTap = tapped
@@ -718,7 +731,7 @@ export function ActivityDrawing({
     }
 
     host.addEventListener('pointermove', setPointer)
-    host.addEventListener('pointerdown', setPointer)
+    host.addEventListener('pointerdown', onDown)
     host.addEventListener('pointerleave', onLeave)
     host.addEventListener('pointercancel', clearPointer)
     host.addEventListener('click', onClick)
@@ -772,10 +785,15 @@ export function ActivityDrawing({
       return { x: box.left + at.x, y: box.top + at.y }
     }
     // Scrolling moves every line under the pointer, so a pinned popover (anchored where it was opened) closes, and
-    // hovering waits until the page settles.
+    // hovering waits until the page settles. A scroll event arrives a frame after the scroll, so `revealRef` records where
+    // it left the page and its own event closes nothing. Measured from the bottom, which `Home` holds through a resize.
+    const fromBottom = () => document.documentElement.scrollHeight - window.innerHeight - window.scrollY
+    let restsAt = fromBottom()
     const onScroll = () => {
       lastScrollAt = performance.now()
-      if (exploreRef.current.week !== null) closeRef.current()
+      const at = fromBottom()
+      if (exploreRef.current.week !== null && scrolledAway(restsAt, at)) closeRef.current()
+      restsAt = at
       schedule()
     }
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -784,7 +802,9 @@ export function ActivityDrawing({
       const range = scrollRange(height, ROWS, VISIBLE_ROWS)
       const up = upNow()
       const target = upToShow({ week, up, height, rows: ROWS, visibleRows: VISIBLE_ROWS, margin: height * 0.2 })
-      if (target !== up) window.scrollTo(0, range - target)
+      if (target === up) return
+      window.scrollTo(0, range - target)
+      restsAt = fromBottom()
     }
     resize()
     schedule()
@@ -802,7 +822,7 @@ export function ActivityDrawing({
       document.removeEventListener('pointerdown', onActivity)
       document.removeEventListener('keydown', onActivity)
       host.removeEventListener('pointermove', setPointer)
-      host.removeEventListener('pointerdown', setPointer)
+      host.removeEventListener('pointerdown', onDown)
       host.removeEventListener('pointerleave', onLeave)
       host.removeEventListener('pointercancel', clearPointer)
       host.removeEventListener('click', onClick)
@@ -818,7 +838,10 @@ export function ActivityDrawing({
   useEffect(() => {
     if (!pick) return
     revealRef.current(pick.week)
-    openRef.current({ type: 'openSong', week: pick.week, song: pick.id }, locateRef.current(pick.week, pick.id))
+    const at = locateRef.current(pick.week, pick.id)
+    // A closing panel has the page still pushed left: place the card where the note will be once it has slid back.
+    const pushed = pick.closesPanel ? (canvasRef.current?.getBoundingClientRect().left ?? 0) : 0
+    openRef.current({ type: 'openSong', week: pick.week, song: pick.id }, { x: at.x - pushed, y: at.y })
   }, [pick])
 
   return (
@@ -826,7 +849,7 @@ export function ActivityDrawing({
       <canvas ref={canvasRef} aria-hidden="true" className="activity-canvas" />
       <div ref={pulseRef} aria-hidden="true" className="now-pulse" data-paused={paused ? '' : undefined} />
       <div ref={hintRef} role="status" className="now-hint" />
-      <button type="button" className="explore-control" onKeyDown={onControlKey} onBlur={() => setFocus(null)}>
+      <button type="button" className="explore-control" onKeyDown={onControlKey} onClick={onControlClick} onBlur={() => setFocus(null)}>
         Explore weeks with arrow keys
       </button>
       <div role="status" aria-live="polite" className="sr-only">

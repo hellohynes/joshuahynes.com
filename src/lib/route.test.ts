@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hrefFor, parseRoute } from './route.ts'
+import { hrefFor, landsAtBottom, parseRoute } from './route.ts'
 
 describe('parseRoute with base "/"', () => {
   it.each([
@@ -38,5 +38,18 @@ describe('hrefFor', () => {
 
   it('keeps a hash fragment', () => {
     expect(hrefFor('/about#contact', '/12/')).toBe('/12/about#contact')
+  })
+})
+
+describe('landsAtBottom', () => {
+  it.each([
+    ['/', true],
+    ['/about', false],
+    ['/work', false],
+    ['/work/dialpad', false],
+    ['/about#contact', false],
+    ['/nope', false],
+  ])('%s: %s', (path, expected) => {
+    expect(landsAtBottom(path)).toBe(expected)
   })
 })
